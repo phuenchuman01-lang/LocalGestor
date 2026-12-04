@@ -2,6 +2,11 @@ package Persistencia;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+
+import java.io.IOException;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -20,10 +25,22 @@ public class RepositorioJson<T> implements Repositorio<T> {
 
     @Override
     public void guardarTodos(List<T> entidades) {
+        try {
+            if (rutaArchivo.getParent() != null) {
+                Files.createDirectories(rutaArchivo.getParent());
+            }
+            try (Writer writer = Files.newBufferedWriter(rutaArchivo, StandardCharsets.UTF_8)) {
+                gson.toJson(entidades, writer);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("No se pudo guardar el archivo: " + rutaArchivo, e);
+        }
     }
 
     @Override
     public List<T> cargarTodos() {
         return new ArrayList<>();
     }
+
+
 }
