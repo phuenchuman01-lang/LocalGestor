@@ -4,12 +4,14 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
 import java.io.IOException;
+import java.io.Reader;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class RepositorioJson<T> implements Repositorio<T> {
@@ -39,7 +41,15 @@ public class RepositorioJson<T> implements Repositorio<T> {
 
     @Override
     public List<T> cargarTodos() {
-        return new ArrayList<>();
+        if (Files.notExists(rutaArchivo)) {
+            return new ArrayList<>();
+        }
+        try (Reader reader = Files.newBufferedReader(rutaArchivo, StandardCharsets.UTF_8)) {
+            T[] arreglo = gson.fromJson(reader, tipoArreglo);
+            return arreglo == null ? new ArrayList<>() : new ArrayList<>(Arrays.asList(arreglo));
+        } catch (IOException e) {
+            throw new RuntimeException("No se pudo leer el archivo: " + rutaArchivo, e);
+        }
     }
 
 
