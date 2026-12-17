@@ -3,6 +3,8 @@ package Controlador;
 import Modelo.Casilla;
 import Modelo.Item;
 import Modelo.RegistroHistorial;
+import Persistencia.Repositorio;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -10,10 +12,22 @@ import java.util.List;
 public class AdminController {
     private final List<Casilla> inventarioCasillas;
     private final List<RegistroHistorial> auditoria;
+    private final Repositorio<Casilla> repoCasillas;
+    private final Repositorio<RegistroHistorial> repoHistorial;
 
     public AdminController(List<Casilla> inventarioCasillas, List<RegistroHistorial> auditoria) {
+        this(inventarioCasillas, auditoria, null, null);
+    }
+
+    public AdminController(
+            List<Casilla> inventarioCasillas,
+            List<RegistroHistorial> auditoria,
+            Repositorio<Casilla> repoCasillas,
+            Repositorio<RegistroHistorial> repoHistorial) {
         this.inventarioCasillas = inventarioCasillas;
         this.auditoria = auditoria;
+        this.repoCasillas = repoCasillas;
+        this.repoHistorial = repoHistorial;
     }
 
     public void agregarModuloCasillas(int cantidad, String prefijo, String idAdmin) {
@@ -123,7 +137,16 @@ public class AdminController {
         return new ArrayList<>(auditoria);
     }
 
+    private void persistirCasillas() {
+        if (repoCasillas != null) {
+            repoCasillas.guardarTodos(inventarioCasillas);
+        }
+    }
+
     private void registrarAccion(String idUsuario, String accion, String detalle) {
         auditoria.add(new RegistroHistorial(idUsuario, accion, detalle));
+        if (repoHistorial != null) {
+            repoHistorial.guardarTodos(auditoria);
+        }
     }
 }
