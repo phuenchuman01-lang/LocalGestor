@@ -39,7 +39,7 @@ public class AuthController {
 
     public boolean iniciarSesion(String idUsuario, String password) {
         if (idUsuario == null || idUsuario.isBlank() || password == null || password.isBlank()) {
-            return false; // Flujo normal, no excepción
+            return false;
         }
         Usuario usuario = usuarios.get(idUsuario.trim());
         if (usuario != null && usuario.validarCredenciales(idUsuario.trim(), password)) {
@@ -65,5 +65,13 @@ public class AuthController {
             throw new IllegalArgumentException("El usuario '" + id + "' ya existe.");
         }
         usuarios.put(id.trim(), new Usuario(id.trim(), nombre.trim(), password, rol));
+        persistirUsuarios();
+    }
+
+    public boolean existeUsuario(String idUsuario) {
+        if (idUsuario == null || idUsuario.isBlank()) {
+            return false;
+        }
+        return usuarios.containsKey(idUsuario.trim());
     }
 }
