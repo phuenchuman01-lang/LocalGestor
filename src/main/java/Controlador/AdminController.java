@@ -50,6 +50,7 @@ public class AdminController {
             }
             indice++;
         }
+        persistirCasillas();
         registrarAccion(idAdmin, "CREACION_MODULO", "Se agregaron " + cantidad + " casillas (" + prefijoLimpio + ")");
     }
 
@@ -63,6 +64,7 @@ public class AdminController {
         }
 
         casilla.setIdUsuarioAsignado(idUsuario);
+        persistirCasillas();
         registrarAccion(idAdmin, "ASIGNACION", "Casilla " + idCasilla + " asignada a " + idUsuario);
     }
 
@@ -73,6 +75,7 @@ public class AdminController {
         }
         String exDueno = casilla.getIdUsuarioAsignado();
         casilla.liberar();
+        persistirCasillas();
         registrarAccion(idAdmin, "LIBERACION", "Liberó casilla " + idCasilla + " (Ex-dueño: " + exDueno + ")");
     }
 
@@ -96,6 +99,7 @@ public class AdminController {
         }
         origen.liberar();
 
+        persistirCasillas();
         registrarAccion(idAdmin, "TRASLADO", "Movió contenido de " + idOrigen + " hacia " + idDestino);
     }
 
@@ -105,6 +109,7 @@ public class AdminController {
             throw new IllegalArgumentException("Casilla no encontrada.");
         }
         casilla.agregarItem(item);
+        persistirCasillas();
         registrarAccion(idAdmin, "INGRESO_ADMIN", "Agregó " + item.getNombre() + " (x" + item.getCantidad() + ") en " + idCasilla);
     }
 
@@ -115,6 +120,7 @@ public class AdminController {
         }
         boolean removido = casilla.removerItem(idItem);
         if (removido) {
+            persistirCasillas();
             registrarAccion(idAdmin, "RETIRO_ADMIN", "Retiró item ID " + idItem + " de " + idCasilla);
         }
         return removido;
