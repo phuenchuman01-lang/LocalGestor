@@ -3,6 +3,8 @@ package Controlador;
 import Modelo.Casilla;
 import Modelo.Item;
 import Modelo.RegistroHistorial;
+import Persistencia.Repositorio;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -10,10 +12,22 @@ import java.util.Optional;
 public class UserController {
     private final List<Casilla> inventarioCasillas;
     private final List<RegistroHistorial> auditoria;
+    private final Repositorio<Casilla> repoCasillas;
+    private final Repositorio<RegistroHistorial> repoHistorial;
 
     public UserController(List<Casilla> inventarioCasillas, List<RegistroHistorial> auditoria) {
+        this(inventarioCasillas, auditoria, null, null);
+    }
+
+    public UserController(
+            List<Casilla> inventarioCasillas,
+            List<RegistroHistorial> auditoria,
+            Repositorio<Casilla> repoCasillas,
+            Repositorio<RegistroHistorial> repoHistorial) {
         this.inventarioCasillas = inventarioCasillas;
         this.auditoria = auditoria;
+        this.repoCasillas = repoCasillas;
+        this.repoHistorial = repoHistorial;
     }
 
     public boolean guardarItem(String idCasilla, Item item, String idUsuario) {
@@ -33,7 +47,9 @@ public class UserController {
         for (Casilla c : inventarioCasillas) {
             if (c.getIdCasilla().equalsIgnoreCase(idCasilla) && idUsuario.equals(c.getIdUsuarioAsignado())) {
                 boolean removido = c.removerItem(idItem);
-                if (removido) registrarAccion(idUsuario, "RETIRO_ITEM", "Retiró item de " + idCasilla);
+                if (removido) {
+                    registrarAccion(idUsuario, "RETIRO_ITEM", "Retiró item de " + idCasilla);
+                }
                 return removido;
             }
         }
@@ -64,7 +80,9 @@ public class UserController {
         }
         for (Casilla c : inventarioCasillas) {
             if (c.getIdCasilla().equalsIgnoreCase(idCasilla)) {
-                if (!c.estaDisponible()) throw new IllegalStateException("Casilla ocupada.");
+                if (!c.estaDisponible()) {
+                    throw new IllegalStateException("Casilla ocupada.");
+                }
                 c.ocupar(idUsuario);
                 registrarAccion(idUsuario, "AUTO_ASIGNACION", "Ocupó la casilla " + idCasilla);
                 return;
@@ -77,7 +95,7 @@ public class UserController {
         for (Casilla c : inventarioCasillas) {
             if (c.getIdCasilla().equalsIgnoreCase(idCasilla) && idUsuario.equals(c.getIdUsuarioAsignado())) {
                 c.liberar();
-                c.vaciarContenido(); // Vaciamos al liberar por parte del usuario
+                c.vaciarContenido();
                 registrarAccion(idUsuario, "LIBERACION_USUARIO", "Liberó casilla " + idCasilla);
                 return;
             }
@@ -89,7 +107,16 @@ public class UserController {
         return Collections.unmodifiableList(inventarioCasillas);
     }
 
+    private void persistirCasillas() {
+        if (repoCasillas != null) {
+            repoCasillas.guardarTodos(inventarioCasillas);
+        }
+    }
+
     private void registrarAccion(String idUsuario, String accion, String detalle) {
         auditoria.add(new RegistroHistorial(idUsuario, accion, detalle));
+        if (repoHistorial != null) {
+            repoHistorial.guardarTodos(auditoria);
+        }
     }
 }
