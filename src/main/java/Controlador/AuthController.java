@@ -2,17 +2,39 @@ package Controlador;
 
 import Modelo.RolUsuario;
 import Modelo.Usuario;
+import Persistencia.Repositorio;
+
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
 public class AuthController {
     private final Map<String, Usuario> usuarios;
+    private final Repositorio<Usuario> repoUsuarios;
     private Usuario usuarioActual;
 
     public AuthController() {
+        this(null);
+    }
+
+    public AuthController(Repositorio<Usuario> repoUsuarios) {
+        this.repoUsuarios = repoUsuarios;
         this.usuarios = new HashMap<>();
-        // Admin por defecto
-        this.usuarios.put("admin", new Usuario("admin", "Administrador Principal", "admin123", RolUsuario.ADMIN));
+        if (repoUsuarios != null) {
+            for (Usuario u : repoUsuarios.cargarTodos()) {
+                this.usuarios.put(u.getIdUsuario(), u);
+            }
+        }
+        if (!this.usuarios.containsKey("admin")) {
+            this.usuarios.put("admin", new Usuario("admin", "Administrador Principal", "admin123", RolUsuario.ADMIN));
+            persistirUsuarios();
+        }
+    }
+
+    private void persistirUsuarios() {
+        if (repoUsuarios != null) {
+            repoUsuarios.guardarTodos(new ArrayList<>(usuarios.values()));
+        }
     }
 
     public boolean iniciarSesion(String idUsuario, String password) {
