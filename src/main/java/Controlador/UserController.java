@@ -37,6 +37,7 @@ public class UserController {
 
         if (casillaOpt.isPresent()) {
             casillaOpt.get().agregarItem(item);
+            persistirCasillas();
             registrarAccion(idUsuario, "INGRESO_ITEM", "Agregó " + item.getNombre() + " en " + idCasilla);
             return true;
         }
@@ -48,6 +49,7 @@ public class UserController {
             if (c.getIdCasilla().equalsIgnoreCase(idCasilla) && idUsuario.equals(c.getIdUsuarioAsignado())) {
                 boolean removido = c.removerItem(idItem);
                 if (removido) {
+                    persistirCasillas();
                     registrarAccion(idUsuario, "RETIRO_ITEM", "Retiró item de " + idCasilla);
                 }
                 return removido;
@@ -84,6 +86,7 @@ public class UserController {
                     throw new IllegalStateException("Casilla ocupada.");
                 }
                 c.ocupar(idUsuario);
+                persistirCasillas();
                 registrarAccion(idUsuario, "AUTO_ASIGNACION", "Ocupó la casilla " + idCasilla);
                 return;
             }
@@ -96,6 +99,7 @@ public class UserController {
             if (c.getIdCasilla().equalsIgnoreCase(idCasilla) && idUsuario.equals(c.getIdUsuarioAsignado())) {
                 c.liberar();
                 c.vaciarContenido();
+                persistirCasillas();
                 registrarAccion(idUsuario, "LIBERACION_USUARIO", "Liberó casilla " + idCasilla);
                 return;
             }
