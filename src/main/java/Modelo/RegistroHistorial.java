@@ -12,17 +12,26 @@ public class RegistroHistorial {
     private final String detalle;
 
     public RegistroHistorial(String idUsuario, String accion, String detalle) {
-        this.fechaHora = LocalDateTime.now().format(FORMATO);
-        this.idUsuario = idUsuario;
-        this.accion = accion;
-        this.detalle = detalle;
+        this(LocalDateTime.now().format(FORMATO), idUsuario, accion, detalle);
     }
 
     public RegistroHistorial(String fechaHora, String idUsuario, String accion, String detalle) {
+        if (fechaHora == null || fechaHora.isBlank()) {
+            throw new IllegalArgumentException("La fecha y hora del registro no puede estar vacía.");
+        }
+        if (idUsuario == null || idUsuario.isBlank()) {
+            throw new IllegalArgumentException("El ID de usuario del registro no puede estar vacío.");
+        }
+        if (accion == null || accion.isBlank()) {
+            throw new IllegalArgumentException("La acción del registro no puede estar vacía.");
+        }
+        if (detalle == null || detalle.isBlank()) {
+            throw new IllegalArgumentException("El detalle del registro no puede estar vacío.");
+        }
         this.fechaHora = fechaHora;
-        this.idUsuario = idUsuario;
-        this.accion = accion;
-        this.detalle = detalle;
+        this.idUsuario = idUsuario.trim();
+        this.accion = accion.trim();
+        this.detalle = detalle.trim();
     }
 
     public String getFechaHora() {

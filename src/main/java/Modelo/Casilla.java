@@ -1,6 +1,7 @@
 package Modelo;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class Casilla {
@@ -9,8 +10,11 @@ public class Casilla {
     private final List<Item> items;
 
     public Casilla(String idCasilla) {
-        this.idCasilla = idCasilla;
-        this.idUsuarioAsignado = null;
+        if (idCasilla == null || idCasilla.isBlank()) {
+            throw new IllegalArgumentException("El ID de la casilla no puede ser nulo ni estar vacío.");
+        }
+        this.idCasilla = idCasilla.trim();
+        this.idUsuarioAsignado = "";
         this.items = new ArrayList<>();
     }
 
@@ -19,25 +23,43 @@ public class Casilla {
     }
 
     public void ocupar(String idUsuario) {
-        this.idUsuarioAsignado = idUsuario;
+        if (idUsuario == null || idUsuario.isBlank()) {
+            throw new IllegalArgumentException("El ID del usuario para ocupar la casilla no puede estar vacío.");
+        }
+        this.idUsuarioAsignado = idUsuario.trim();
     }
 
     public void liberar() {
-        this.idUsuarioAsignado = null;
+        this.idUsuarioAsignado = "";
     }
 
     public void vaciarContenido() {
         this.items.clear();
     }
 
-    public String getIdCasilla() { return idCasilla; }
-    public String getIdUsuarioAsignado() { return idUsuarioAsignado; }
-    public void setIdUsuarioAsignado(String idUsuarioAsignado) { this.idUsuarioAsignado = idUsuarioAsignado; }
-    public List<Item> getItems() { return items; }
+    public String getIdCasilla() {
+        return idCasilla;
+    }
 
-    public void agregarItem(Item item) { this.items.add(item); }
+    public String getIdUsuarioAsignado() {
+        return idUsuarioAsignado == null ? "" : idUsuarioAsignado;
+    }
+
+    public List<Item> getItems() {
+        return Collections.unmodifiableList(items);
+    }
+
+    public void agregarItem(Item item) {
+        if (item == null) {
+            throw new IllegalArgumentException("No se puede agregar un objeto nulo a la casilla " + idCasilla + ".");
+        }
+        this.items.add(item);
+    }
 
     public boolean removerItem(String idItem) {
+        if (idItem == null || idItem.isBlank()) {
+            throw new IllegalArgumentException("El ID del objeto a retirar no puede estar vacío.");
+        }
         return this.items.removeIf(item -> item.getIdItem().equals(idItem));
     }
 }
