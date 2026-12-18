@@ -1,5 +1,6 @@
 package Vista;
 
+import Controlador.GuardiaCasilla;
 import Modelo.Casilla;
 import Modelo.Item;
 
@@ -7,6 +8,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class MenuEstudiante {
     private final JFrame frame = new JFrame("Panel de Usuario - LocalGestor");
@@ -16,31 +18,28 @@ public class MenuEstudiante {
     public MenuEstudiante(AppRouter router) {
         this.router = router;
 
-        frame.setSize(600, 420);
+        frame.setSize(620, 440);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.getContentPane().setBackground(TemaUI.FONDO_PRINCIPAL);
         frame.setLayout(new BorderLayout(10, 10));
 
-        JLabel titulo = new JLabel("Bienvenido: " + router.getAuth().getUsuarioActual().getNombre()
-                + " (" + router.getAuth().getUsuarioActual().getIdUsuario() + ")", SwingConstants.CENTER);
-        titulo.setFont(new Font("Arial", Font.BOLD, 18));
-        titulo.setBorder(BorderFactory.createEmptyBorder(15, 10, 10, 10));
+        var usuarioActual = router.getAuth().obtenerUsuarioActualObligatorio();
+        JLabel titulo = new JLabel(
+                "Bienvenido: " + usuarioActual.getNombre() + " (" + usuarioActual.getIdUsuario() + ")",
+                SwingConstants.CENTER
+        );
+        titulo.setFont(TemaUI.FUENTE_TITULO);
+        titulo.setBorder(BorderFactory.createEmptyBorder(18, 10, 10, 10));
         frame.add(titulo, BorderLayout.NORTH);
 
         panelCentro = new JPanel(new GridBagLayout());
         frame.add(panelCentro, BorderLayout.CENTER);
 
-        JPanel panelSur = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 10));
+        JPanel panelSur = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 14));
 
         JButton btnBuscarItem = new JButton("Buscar Ubicación de un Objeto");
         TemaUI.estilizarBoton(btnBuscarItem);
-        btnBuscarItem.addActionListener(e -> {
-            // Usamos DialogoUI
-            String nombre = DialogoUI.mostrarInput(frame, "Ingrese el nombre del objeto a localizar:", "Búsqueda en Laboratorio");
-            if (nombre != null && !nombre.trim().isEmpty()) {
-                String resultado = router.getUserCtrl().buscarUbicacionItem(nombre.trim());
-                DialogoUI.mostrarMensaje(frame, resultado, "Búsqueda en Laboratorio", JOptionPane.INFORMATION_MESSAGE);
-            }
-        });
+        btnBuscarItem.addActionListener(e -> buscarObjeto());
 
         JButton btnCerrarSesion = new JButton("Cerrar Sesión");
         TemaUI.estilizarBoton(btnCerrarSesion);
@@ -57,20 +56,58 @@ public class MenuEstudiante {
         cargarOpcionesCasilla();
     }
 
+    private void buscarObjeto() {
+        Optional<String> nombreOpt = DialogoUI.mostrarInput(
+                frame, "Ingrese el nombre del objeto a localizar:", "Búsqueda en Laboratorio"
+        );
+        if (nombreOpt.isEmpty()) {
+            return;
+        }
+        try {
+            List<GuardiaCasilla.ResultadoBusqueda> resultados =
+                    router.getUserCtrl().buscarUbicacionItem(nombreOpt.get());
+
+            if (resultados.isEmpty()) {
+                DialogoUI.mostrarMensaje(
+                        frame,
+                        "No se encontró ningún objeto que coincida con '" + nombreOpt.get().trim() + "'.",
+                        "Búsqueda en Laboratorio",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+                return;
+            }
+
+            StringBuilder mensaje = new StringBuilder("Coincidencias encontradas:\n\n");
+            for (GuardiaCasilla.ResultadoBusqueda r : resultados) {
+                mensaje.append("• Casilla ")
+                        .append(r.idCasilla())
+                        .append(" → ")
+                        .append(r.item().getNombre())
+                        .append(" (Cantidad: ")
+                        .append(r.item().getCantidad())
+                        .append(")\n");
+            }
+            DialogoUI.mostrarMensaje(frame, mensaje.toString(), "Búsqueda en Laboratorio", JOptionPane.INFORMATION_MESSAGE);
+        } catch (IllegalArgumentException ex) {
+            DialogoUI.mostrarMensaje(frame, ex.getMessage(), "Error de Búsqueda", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
     private void cargarOpcionesCasilla() {
         panelCentro.removeAll();
-        String miId = router.getAuth().getUsuarioActual().getIdUsuario();
-        Casilla miCasilla = router.getUserCtrl().buscarCasillaPorUsuario(miId);
+        String miId = router.getAuth().obtenerUsuarioActualObligatorio().getIdUsuario();
+        Optional<Casilla> miCasillaOpt = router.getUserCtrl().buscarCasillaPorUsuario(miId);
 
-        if (miCasilla == null) {
+        if (miCasillaOpt.isEmpty()) {
             JButton btnRegistrar = new JButton("Reclamar Casilla Disponible");
-            btnRegistrar.setFont(new Font("Arial", Font.BOLD, 16));
+            btnRegistrar.setFont(TemaUI.FUENTE_SUBTITULO);
             TemaUI.estilizarBoton(btnRegistrar);
             btnRegistrar.addActionListener(e -> mostrarVentanaReclamo());
             panelCentro.add(btnRegistrar);
         } else {
+            Casilla miCasilla = miCasillaOpt.get();
             JButton btnAdministrar = new JButton("Administrar Mi Casilla (" + miCasilla.getIdCasilla() + ")");
-            btnAdministrar.setFont(new Font("Arial", Font.BOLD, 16));
+            btnAdministrar.setFont(TemaUI.FUENTE_SUBTITULO);
             TemaUI.estilizarBoton(btnAdministrar);
             btnAdministrar.addActionListener(e -> mostrarVentanaAdministracion(miCasilla));
             panelCentro.add(btnAdministrar);
@@ -90,42 +127,48 @@ public class MenuEstudiante {
             return;
         }
 
-        // Usamos DialogoUI.mostrarCombo
-        String seleccion = DialogoUI.mostrarCombo(
+        Optional<String> seleccionOpt = DialogoUI.mostrarCombo(
                 frame, "Selecciona una casilla disponible:", "Inventario de Casillas", opciones.toArray()
         );
 
-        if (seleccion != null) {
-            if (seleccion.contains("OCUPADA")) {
-                DialogoUI.mostrarMensaje(frame, "Esa casilla ya se encuentra ocupada.", "Error", JOptionPane.ERROR_MESSAGE);
-            } else {
-                String idCasilla = seleccion.split(" - ")[0].trim();
-                try {
-                    router.getUserCtrl().reclamarCasilla(idCasilla, router.getAuth().getUsuarioActual().getIdUsuario());
-                    DialogoUI.mostrarMensaje(frame, "¡Casilla " + idCasilla + " asignada a tu cuenta!", "Éxito", JOptionPane.INFORMATION_MESSAGE);
-                    cargarOpcionesCasilla();
-                } catch (Exception ex) {
-                    DialogoUI.mostrarMensaje(frame, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                }
+        if (seleccionOpt.isPresent()) {
+            String idCasilla = seleccionOpt.get().split(" - ")[0].trim();
+            String miId = router.getAuth().obtenerUsuarioActualObligatorio().getIdUsuario();
+            try {
+                router.getUserCtrl().reclamarCasilla(idCasilla, miId);
+                DialogoUI.mostrarMensaje(frame, "¡Casilla " + idCasilla + " asignada a tu cuenta!", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+                cargarOpcionesCasilla();
+            } catch (IllegalArgumentException | IllegalStateException ex) {
+                DialogoUI.mostrarMensaje(frame, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
 
     private void mostrarVentanaAdministracion(Casilla casilla) {
-        String miId = router.getAuth().getUsuarioActual().getIdUsuario();
+        String miId = router.getAuth().obtenerUsuarioActualObligatorio().getIdUsuario();
         JDialog dialog = new JDialog(frame, "Administrando Casilla " + casilla.getIdCasilla(), true);
-        dialog.setSize(420, 320);
-        dialog.setLayout(new BorderLayout());
+        dialog.setSize(450, 350);
+        dialog.getContentPane().setBackground(TemaUI.FONDO_PRINCIPAL);
+        dialog.setLayout(new BorderLayout(10, 10));
         dialog.setLocationRelativeTo(frame);
+
+        JLabel lblTitulo = new JLabel("Objetos en tu casilla " + casilla.getIdCasilla(), SwingConstants.CENTER);
+        lblTitulo.setFont(TemaUI.FUENTE_SUBTITULO);
+        lblTitulo.setBorder(BorderFactory.createEmptyBorder(12, 10, 4, 10));
+        dialog.add(lblTitulo, BorderLayout.NORTH);
 
         DefaultListModel<Item> modeloLista = new DefaultListModel<>();
         for (Item item : casilla.getItems()) {
             modeloLista.addElement(item);
         }
         JList<Item> listaItems = new JList<>(modeloLista);
-        dialog.add(new JScrollPane(listaItems), BorderLayout.CENTER);
+        JScrollPane scrollItems = new JScrollPane(listaItems);
+        scrollItems.setBorder(BorderFactory.createEmptyBorder(0, 15, 0, 15));
+        dialog.add(scrollItems, BorderLayout.CENTER);
 
-        JPanel panelBotones = new JPanel(new GridLayout(2, 2, 5, 5));
+        JPanel panelBotones = new JPanel(new GridLayout(2, 2, 8, 8));
+        panelBotones.setBorder(BorderFactory.createEmptyBorder(10, 15, 15, 15));
+
         JButton btnAgregar = new JButton("Guardar Objeto");
         TemaUI.estilizarBoton(btnAgregar);
         JButton btnQuitar = new JButton("Retirar Objeto");
@@ -140,20 +183,17 @@ public class MenuEstudiante {
             JTextField txtCantidad = new JTextField("1");
             Object[] campos = {"Nombre del objeto:", txtNombre, "Cantidad:", txtCantidad};
 
-            // El JOptionPane con formulario es el único que se nos resiste un poco,
-            // pero lo mantenemos aquí y le aplicamos un ajuste rápido.
-            if (JOptionPane.showConfirmDialog(dialog, campos, "Guardar Objeto", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+            if (DialogoUI.mostrarFormulario(dialog, "Guardar Objeto", campos) == JOptionPane.OK_OPTION) {
                 try {
                     String nombre = txtNombre.getText().trim();
                     int cant = Integer.parseInt(txtCantidad.getText().trim());
-                    if (!nombre.isEmpty()) {
-                        Item nuevoItem = new Item(nombre, cant);
-                        if (router.getUserCtrl().guardarItem(casilla.getIdCasilla(), nuevoItem, miId)) {
-                            modeloLista.addElement(nuevoItem);
-                        }
-                    }
+                    Item nuevoItem = new Item(nombre, cant);
+                    router.getUserCtrl().guardarItem(casilla.getIdCasilla(), nuevoItem, miId);
+                    modeloLista.addElement(nuevoItem);
                 } catch (NumberFormatException ex) {
-                    DialogoUI.mostrarMensaje(dialog, "Ingrese una cantidad numérica válida.", "Error", JOptionPane.ERROR_MESSAGE);
+                    DialogoUI.mostrarMensaje(dialog, "Ingrese una cantidad numérica entera válida.", "Error", JOptionPane.ERROR_MESSAGE);
+                } catch (IllegalArgumentException | IllegalStateException ex) {
+                    DialogoUI.mostrarMensaje(dialog, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
@@ -161,8 +201,11 @@ public class MenuEstudiante {
         btnQuitar.addActionListener(e -> {
             Item seleccionado = listaItems.getSelectedValue();
             if (seleccionado != null) {
-                if (router.getUserCtrl().retirarItem(casilla.getIdCasilla(), seleccionado.getIdItem(), miId)) {
+                try {
+                    router.getUserCtrl().retirarItem(casilla.getIdCasilla(), seleccionado.getIdItem(), miId);
                     modeloLista.removeElement(seleccionado);
+                } catch (IllegalArgumentException | IllegalStateException ex) {
+                    DialogoUI.mostrarMensaje(dialog, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
                 }
             } else {
                 DialogoUI.mostrarMensaje(dialog, "Selecciona un objeto de la lista primero.", "Aviso", JOptionPane.WARNING_MESSAGE);
@@ -170,11 +213,20 @@ public class MenuEstudiante {
         });
 
         btnLiberar.addActionListener(e -> {
-            int confirm = DialogoUI.mostrarConfirmacion(dialog, "¿Seguro que deseas liberar esta casilla?\nTodos los objetos serán retirados.", "Confirmar Liberación", JOptionPane.YES_NO_OPTION);
+            int confirm = DialogoUI.mostrarConfirmacion(
+                    dialog,
+                    "¿Seguro que deseas liberar esta casilla?\nTodos los objetos serán retirados.",
+                    "Confirmar Liberación",
+                    JOptionPane.YES_NO_OPTION
+            );
             if (confirm == JOptionPane.YES_OPTION) {
-                router.getUserCtrl().liberarMiCasilla(casilla.getIdCasilla(), miId);
-                dialog.dispose();
-                cargarOpcionesCasilla();
+                try {
+                    router.getUserCtrl().liberarMiCasilla(casilla.getIdCasilla(), miId);
+                    dialog.dispose();
+                    cargarOpcionesCasilla();
+                } catch (IllegalArgumentException | IllegalStateException ex) {
+                    DialogoUI.mostrarMensaje(dialog, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                }
             }
         });
 

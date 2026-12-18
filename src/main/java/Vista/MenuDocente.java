@@ -7,6 +7,7 @@ import Modelo.RegistroHistorial;
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
+import java.util.Optional;
 
 public class MenuDocente {
     private final JFrame frame = new JFrame("Panel de Administración - LocalGestor");
@@ -16,23 +17,27 @@ public class MenuDocente {
     public MenuDocente(AppRouter router) {
         this.router = router;
 
-        frame.setSize(850, 600);
+        frame.setSize(880, 620);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.getContentPane().setBackground(TemaUI.FONDO_PRINCIPAL);
         frame.setLayout(new BorderLayout(10, 10));
 
-        JLabel titulo = new JLabel("Panel de Control Admin: " + router.getAuth().getUsuarioActual().getNombre(), SwingConstants.CENTER);
-        titulo.setFont(new Font("Arial", Font.BOLD, 22));
-        titulo.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        JLabel titulo = new JLabel(
+                "Panel de Control Admin: " + router.getAuth().obtenerUsuarioActualObligatorio().getNombre(),
+                SwingConstants.CENTER
+        );
+        titulo.setFont(TemaUI.FUENTE_TITULO);
+        titulo.setBorder(BorderFactory.createEmptyBorder(15, 10, 10, 10));
         frame.add(titulo, BorderLayout.NORTH);
 
-        panelCasillas = new JPanel(new GridLayout(0, 5, 10, 10));
-        panelCasillas.setBorder(BorderFactory.createEmptyBorder(10, 20, 20, 20));
+        panelCasillas = new JPanel(new GridLayout(0, 5, 12, 12));
+        panelCasillas.setBorder(BorderFactory.createEmptyBorder(15, 20, 20, 20));
 
         JScrollPane scrollMatrix = new JScrollPane(panelCasillas);
         scrollMatrix.setBorder(BorderFactory.createEmptyBorder());
         frame.add(scrollMatrix, BorderLayout.CENTER);
 
-        JPanel panelInferior = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 10));
+        JPanel panelInferior = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 12));
 
         JButton btnAgregarModulo = new JButton("Agregar Módulo de Casillas");
         TemaUI.estilizarBoton(btnAgregarModulo);
@@ -64,29 +69,20 @@ public class MenuDocente {
 
         for (Casilla c : casillas) {
             JButton btnCasilla = new JButton();
-            btnCasilla.setLayout(new BorderLayout());
-            btnCasilla.setPreferredSize(new Dimension(130, 90));
-            btnCasilla.setOpaque(true);
+            btnCasilla.setLayout(new BorderLayout(4, 4));
+            btnCasilla.setPreferredSize(new Dimension(135, 92));
 
             JLabel lblId = new JLabel(c.getIdCasilla(), SwingConstants.CENTER);
-            lblId.setFont(new Font("Arial", Font.BOLD, 14));
+            lblId.setFont(TemaUI.FUENTE_SUBTITULO);
+            lblId.setForeground(TemaUI.TEXTO_CLARO);
 
             JLabel lblEstado = new JLabel(
                     c.estaDisponible() ? "DISPONIBLE" : "Usuario: " + c.getIdUsuarioAsignado(),
                     SwingConstants.CENTER
             );
+            lblEstado.setForeground(TemaUI.TEXTO_CLARO);
 
-            if (c.estaDisponible()) {
-                btnCasilla.setBackground(new Color(40, 100, 60));
-                btnCasilla.setForeground(Color.WHITE);
-                lblId.setForeground(Color.WHITE);
-                lblEstado.setForeground(Color.WHITE);
-            } else {
-                btnCasilla.setBackground(new Color(120, 40, 50));
-                btnCasilla.setForeground(Color.WHITE);
-                lblId.setForeground(Color.WHITE);
-                lblEstado.setForeground(Color.WHITE);
-            }
+            TemaUI.estilizarBotonCasilla(btnCasilla, c.estaDisponible());
 
             btnCasilla.add(lblId, BorderLayout.NORTH);
             btnCasilla.add(lblEstado, BorderLayout.CENTER);
@@ -109,46 +105,57 @@ public class MenuDocente {
             try {
                 int cantidad = Integer.parseInt(txtCantidad.getText().trim());
                 String prefijo = txtPrefijo.getText().trim();
-                router.getAdminCtrl().agregarModuloCasillas(cantidad, prefijo, router.getAuth().getUsuarioActual().getIdUsuario());
+                String idAdmin = router.getAuth().obtenerUsuarioActualObligatorio().getIdUsuario();
+
+                router.getAdminCtrl().agregarModuloCasillas(cantidad, prefijo, idAdmin);
                 cargarVistaCasillas();
             } catch (NumberFormatException ex) {
                 DialogoUI.mostrarMensaje(frame, "La cantidad debe ser un número entero válido.", "Error", JOptionPane.ERROR_MESSAGE);
-            } catch (Exception ex) {
+            } catch (IllegalArgumentException | IllegalStateException ex) {
                 DialogoUI.mostrarMensaje(frame, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
 
     private void mostrarOpcionesAdmin(String idCasilla) {
-        Casilla c = router.getAdminCtrl().buscarCasillaPorId(idCasilla);
-        if (c == null) return;
+        Casilla casilla;
+        try {
+            casilla = router.getAdminCtrl().buscarCasillaPorId(idCasilla);
+        } catch (IllegalArgumentException ex) {
+            DialogoUI.mostrarMensaje(frame, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
 
-        String idAdmin = router.getAuth().getUsuarioActual().getIdUsuario();
-        JDialog dialog = new JDialog(frame, "Gestión de Casilla " + idCasilla, true);
-        dialog.setSize(460, 360);
-        dialog.setLayout(new BorderLayout(5, 5));
+        String idAdmin = router.getAuth().obtenerUsuarioActualObligatorio().getIdUsuario();
+        JDialog dialog = new JDialog(frame, "Gestión de Casilla " + casilla.getIdCasilla(), true);
+        dialog.setSize(480, 380);
+        dialog.getContentPane().setBackground(TemaUI.FONDO_PRINCIPAL);
+        dialog.setLayout(new BorderLayout(10, 10));
         dialog.setLocationRelativeTo(frame);
 
-        if (c.estaDisponible()) {
-            JLabel lblInfo = new JLabel("La casilla " + idCasilla + " está actualmente disponible.", SwingConstants.CENTER);
+        if (casilla.estaDisponible()) {
+            JLabel lblInfo = new JLabel("La casilla " + casilla.getIdCasilla() + " está actualmente disponible.", SwingConstants.CENTER);
+            lblInfo.setFont(TemaUI.FUENTE_SUBTITULO);
             dialog.add(lblInfo, BorderLayout.CENTER);
 
-            JPanel panelBotones = new JPanel();
+            JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 12));
             JButton btnAsignar = new JButton("Asignar a Usuario");
             TemaUI.estilizarBoton(btnAsignar);
             JButton btnCerrar = new JButton("Cerrar");
             TemaUI.estilizarBoton(btnCerrar);
 
             btnAsignar.addActionListener(e -> {
-                String idUsuario = DialogoUI.mostrarInput(dialog, "Ingrese el ID del usuario a asignar:", "Asignar Casilla");
-                if (idUsuario != null && !idUsuario.trim().isEmpty()) {
+                Optional<String> idUsuarioOpt = DialogoUI.mostrarInput(
+                        dialog, "Ingrese el ID del usuario registrado a asignar:", "Asignar Casilla"
+                );
+                if (idUsuarioOpt.isPresent()) {
                     try {
-                        router.getAdminCtrl().asignarCasilla(idCasilla, idUsuario.trim(), idAdmin);
+                        router.getAdminCtrl().asignarCasilla(casilla.getIdCasilla(), idUsuarioOpt.get().trim(), idAdmin);
                         DialogoUI.mostrarMensaje(dialog, "¡Casilla asignada exitosamente!", "Éxito", JOptionPane.INFORMATION_MESSAGE);
                         dialog.dispose();
                         cargarVistaCasillas();
-                    } catch (Exception ex) {
-                        DialogoUI.mostrarMensaje(dialog, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
+                        DialogoUI.mostrarMensaje(dialog, ex.getMessage(), "Error de Validación", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -158,19 +165,26 @@ public class MenuDocente {
             panelBotones.add(btnCerrar);
             dialog.add(panelBotones, BorderLayout.SOUTH);
         } else {
-            JPanel panelTop = new JPanel(new GridLayout(2, 1));
-            panelTop.add(new JLabel("Asignada a: " + c.getIdUsuarioAsignado(), SwingConstants.CENTER));
-            panelTop.add(new JLabel("Items almacenados:", SwingConstants.CENTER));
+            JPanel panelTop = new JPanel(new GridLayout(2, 1, 4, 4));
+            panelTop.setBorder(BorderFactory.createEmptyBorder(10, 10, 5, 10));
+            JLabel lblAsignada = new JLabel("Asignada a: " + casilla.getIdUsuarioAsignado(), SwingConstants.CENTER);
+            lblAsignada.setFont(TemaUI.FUENTE_SUBTITULO);
+            panelTop.add(lblAsignada);
+            panelTop.add(new JLabel("Objetos almacenados:", SwingConstants.CENTER));
             dialog.add(panelTop, BorderLayout.NORTH);
 
             DefaultListModel<Item> modeloLista = new DefaultListModel<>();
-            for (Item item : c.getItems()) {
+            for (Item item : casilla.getItems()) {
                 modeloLista.addElement(item);
             }
             JList<Item> listaItems = new JList<>(modeloLista);
-            dialog.add(new JScrollPane(listaItems), BorderLayout.CENTER);
+            JScrollPane scrollItems = new JScrollPane(listaItems);
+            scrollItems.setBorder(BorderFactory.createEmptyBorder(0, 15, 0, 15));
+            dialog.add(scrollItems, BorderLayout.CENTER);
 
-            JPanel panelBotones = new JPanel(new GridLayout(3, 2, 5, 5));
+            JPanel panelBotones = new JPanel(new GridLayout(3, 2, 8, 8));
+            panelBotones.setBorder(BorderFactory.createEmptyBorder(10, 15, 15, 15));
+
             JButton btnAgregar = new JButton("Agregar Item");
             TemaUI.estilizarBoton(btnAgregar);
             JButton btnQuitar = new JButton("Retirar Item");
@@ -191,13 +205,13 @@ public class MenuDocente {
                     try {
                         String nombre = txtNombre.getText().trim();
                         int cant = Integer.parseInt(txtCant.getText().trim());
-                        if (!nombre.isEmpty()) {
-                            Item nuevo = new Item(nombre, cant);
-                            router.getAdminCtrl().agregarItemComoAdmin(idCasilla, nuevo, idAdmin);
-                            modeloLista.addElement(nuevo);
-                        }
+                        Item nuevo = new Item(nombre, cant);
+                        router.getAdminCtrl().agregarItemComoAdmin(casilla.getIdCasilla(), nuevo, idAdmin);
+                        modeloLista.addElement(nuevo);
                     } catch (NumberFormatException ex) {
-                        DialogoUI.mostrarMensaje(dialog, "Cantidad inválida.", "Error", JOptionPane.ERROR_MESSAGE);
+                        DialogoUI.mostrarMensaje(dialog, "Ingrese una cantidad numérica entera válida.", "Error", JOptionPane.ERROR_MESSAGE);
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
+                        DialogoUI.mostrarMensaje(dialog, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -205,31 +219,44 @@ public class MenuDocente {
             btnQuitar.addActionListener(e -> {
                 Item seleccionado = listaItems.getSelectedValue();
                 if (seleccionado != null) {
-                    router.getAdminCtrl().retirarItemComoAdmin(idCasilla, seleccionado.getIdItem(), idAdmin);
-                    modeloLista.removeElement(seleccionado);
+                    try {
+                        router.getAdminCtrl().retirarItemComoAdmin(casilla.getIdCasilla(), seleccionado.getIdItem(), idAdmin);
+                        modeloLista.removeElement(seleccionado);
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
+                        DialogoUI.mostrarMensaje(dialog, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                    }
                 } else {
                     DialogoUI.mostrarMensaje(dialog, "Seleccione un item de la lista.", "Aviso", JOptionPane.WARNING_MESSAGE);
                 }
             });
 
             btnLiberar.addActionListener(e -> {
-                int resp = DialogoUI.mostrarConfirmacion(dialog, "¿Seguro que desea liberar esta casilla y vaciar sus objetos?", "Confirmar", JOptionPane.YES_NO_OPTION);
+                int resp = DialogoUI.mostrarConfirmacion(
+                        dialog, "¿Seguro que desea liberar esta casilla y vaciar sus objetos?", "Confirmar", JOptionPane.YES_NO_OPTION
+                );
                 if (resp == JOptionPane.YES_OPTION) {
-                    router.getAdminCtrl().liberarCasilla(idCasilla, idAdmin);
-                    dialog.dispose();
-                    cargarVistaCasillas();
+                    try {
+                        router.getAdminCtrl().liberarCasilla(casilla.getIdCasilla(), idAdmin);
+                        dialog.dispose();
+                        cargarVistaCasillas();
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
+                        DialogoUI.mostrarMensaje(dialog, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                    }
                 }
             });
 
             btnMover.addActionListener(e -> {
-                String idDestino = DialogoUI.mostrarInput(dialog, "Ingrese el ID de la casilla destino (Ej: LAB-2):", "Mover Contenido");
-                if (idDestino != null && !idDestino.trim().isEmpty()) {
+                Optional<String> idDestinoOpt = DialogoUI.mostrarInput(
+                        dialog, "Ingrese el ID de la casilla destino (Ej: LAB-2):", "Mover Contenido"
+                );
+                if (idDestinoOpt.isPresent()) {
                     try {
-                        router.getAdminCtrl().moverContenidoCasilla(idCasilla, idDestino.trim(), idAdmin);
-                        DialogoUI.mostrarMensaje(dialog, "Contenido trasladado con éxito a " + idDestino.trim(), "Éxito", JOptionPane.INFORMATION_MESSAGE);
+                        String idDestino = idDestinoOpt.get().trim();
+                        router.getAdminCtrl().moverContenidoCasilla(casilla.getIdCasilla(), idDestino, idAdmin);
+                        DialogoUI.mostrarMensaje(dialog, "Contenido trasladado con éxito a " + idDestino + ".", "Éxito", JOptionPane.INFORMATION_MESSAGE);
                         dialog.dispose();
                         cargarVistaCasillas();
-                    } catch (Exception ex) {
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
                         DialogoUI.mostrarMensaje(dialog, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
@@ -249,7 +276,7 @@ public class MenuDocente {
     private void mostrarVentanaHistorial() {
         List<RegistroHistorial> registros = router.getAdminCtrl().verHistorial();
         if (registros.isEmpty()) {
-            DialogoUI.mostrarMensaje(frame, "El historial está vacío.", "Auditoría", JOptionPane.INFORMATION_MESSAGE);
+            DialogoUI.mostrarMensaje(frame, "El historial de auditoría está vacío.", "Auditoría", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         DefaultListModel<String> model = new DefaultListModel<>();
@@ -261,7 +288,6 @@ public class MenuDocente {
         JScrollPane scrollPane = new JScrollPane(listaVisual);
         scrollPane.setPreferredSize(new Dimension(680, 400));
 
-        // Usamos el nuevo método para mostrar componentes complejos
         DialogoUI.mostrarComponente(frame, "Auditoría - Historial de Cambios", scrollPane);
     }
 
