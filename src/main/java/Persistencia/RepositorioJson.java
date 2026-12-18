@@ -2,6 +2,7 @@ package Persistencia;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -47,10 +48,10 @@ public class RepositorioJson<T> implements Repositorio<T> {
         try (Reader reader = Files.newBufferedReader(rutaArchivo, StandardCharsets.UTF_8)) {
             T[] arreglo = gson.fromJson(reader, tipoArreglo);
             return arreglo == null ? new ArrayList<>() : new ArrayList<>(Arrays.asList(arreglo));
+        } catch (JsonParseException e) {
+            throw new RuntimeException("El archivo JSON está dañado: " + rutaArchivo, e);
         } catch (IOException e) {
             throw new RuntimeException("No se pudo leer el archivo: " + rutaArchivo, e);
         }
     }
-
-
 }
