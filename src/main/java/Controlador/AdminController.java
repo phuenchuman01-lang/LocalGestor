@@ -3,6 +3,8 @@ package Controlador;
 import Modelo.Casilla;
 import Modelo.Item;
 import Modelo.RegistroHistorial;
+import Persistencia.GestorPersistenciaJson;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -10,18 +12,31 @@ import java.util.List;
 public class AdminController {
     private final List<Casilla> inventarioCasillas;
     private final List<RegistroHistorial> auditoria;
+    private final GuardiaCasilla guardia;
+    private final GestorPersistenciaJson persistencia;
 
-    public AdminController(List<Casilla> inventarioCasillas, List<RegistroHistorial> auditoria) {
+    public AdminController(
+            List<Casilla> inventarioCasillas,
+            List<RegistroHistorial> auditoria,
+            GuardiaCasilla guardia,
+            GestorPersistenciaJson persistencia
+    ) {
+        if (inventarioCasillas == null || auditoria == null || guardia == null || persistencia == null) {
+            throw new IllegalArgumentException("Las dependencias de AdminController no pueden ser nulas.");
+        }
         this.inventarioCasillas = inventarioCasillas;
         this.auditoria = auditoria;
+        this.guardia = guardia;
+        this.persistencia = persistencia;
     }
 
     public void agregarModuloCasillas(int cantidad, String prefijo, String idAdmin) {
+        guardia.validarUsuarioExiste(idAdmin);
         if (cantidad <= 0) {
             throw new IllegalArgumentException("La cantidad de casillas debe ser mayor a cero.");
         }
-        if (prefijo == null || prefijo.trim().isEmpty()) {
-            throw new IllegalArgumentException("El prefijo no puede estar vacío.");
+        if (prefijo == null || prefijo.isBlank()) {
+            throw new IllegalArgumentException("El prefijo del módulo no puede estar vacío.");
         }
 
         String prefijoLimpio = prefijo.trim().toUpperCase();
@@ -30,89 +45,90 @@ public class AdminController {
 
         while (creadas < cantidad) {
             String idCasilla = prefijoLimpio + "-" + indice;
-            if (buscarCasillaPorId(idCasilla) == null) {
+            if (!guardia.existeCasilla(idCasilla)) {
                 inventarioCasillas.add(new Casilla(idCasilla));
                 creadas++;
             }
             indice++;
         }
+
+        persistencia.guardarCasillas(inventarioCasillas);
         registrarAccion(idAdmin, "CREACION_MODULO", "Se agregaron " + cantidad + " casillas (" + prefijoLimpio + ")");
     }
 
     public void asignarCasilla(String idCasilla, String idUsuario, String idAdmin) {
-        Casilla casilla = buscarCasillaPorId(idCasilla);
-        if (casilla == null) {
-            throw new IllegalArgumentException("La casilla " + idCasilla + " no existe.");
-        }
-        if (!casilla.estaDisponible()) {
-            throw new IllegalStateException("La casilla " + idCasilla + " ya está ocupada por " + casilla.getIdUsuarioAsignado());
-        }
+        guardia.validarUsuarioExiste(idAdmin);
+        Casilla casilla = guardia.validarAsignacionCasilla(idCasilla, idUsuario);
 
-        casilla.setIdUsuarioAsignado(idUsuario);
-        registrarAccion(idAdmin, "ASIGNACION", "Casilla " + idCasilla + " asignada a " + idUsuario);
+        casilla.ocupar(idUsuario.trim());
+        persistencia.guardarCasillas(inventarioCasillas);
+        registrarAccion(idAdmin, "ASIGNACION", "Casilla " + casilla.getIdCasilla() + " asignada a " + idUsuario.trim());
     }
 
     public void liberarCasilla(String idCasilla, String idAdmin) {
-        Casilla casilla = buscarCasillaPorId(idCasilla);
-        if (casilla == null) {
-            throw new IllegalArgumentException("Casilla no encontrada.");
+        guardia.validarUsuarioExiste(idAdmin);
+        Casilla casilla = guardia.obtenerCasillaObligatoria(idCasilla);
+
+        if (casilla.estaDisponible()) {
+            throw new IllegalStateException("La casilla " + casilla.getIdCasilla() + " ya se encuentra disponible.");
         }
+
         String exDueno = casilla.getIdUsuarioAsignado();
         casilla.liberar();
-        registrarAccion(idAdmin, "LIBERACION", "Liberó casilla " + idCasilla + " (Ex-dueño: " + exDueno + ")");
+        casilla.vaciarContenido();
+
+        persistencia.guardarCasillas(inventarioCasillas);
+        registrarAccion(idAdmin, "LIBERACION", "Liberó y vació casilla " + casilla.getIdCasilla() + " (Ex-dueño: " + exDueno + ")");
     }
 
     public void moverContenidoCasilla(String idOrigen, String idDestino, String idAdmin) {
-        Casilla origen = buscarCasillaPorId(idOrigen);
-        Casilla destino = buscarCasillaPorId(idDestino);
+        guardia.validarUsuarioExiste(idAdmin);
+        Casilla origen = guardia.obtenerCasillaObligatoria(idOrigen);
+        Casilla destino = guardia.obtenerCasillaObligatoria(idDestino);
 
-        if (origen == null || destino == null) {
-            throw new IllegalArgumentException("Una o ambas casillas no existen en el sistema.");
-        }
-        if (origen.estaDisponible()) {
-            throw new IllegalStateException("La casilla de origen está libre; no hay nada que mover.");
-        }
-        if (!destino.estaDisponible()) {
-            throw new IllegalStateException("La casilla de destino (" + idDestino + ") ya está ocupada.");
-        }
+        guardia.validarTraslado(origen, destino);
 
-        destino.ocupar(origen.getIdUsuarioAsignado());
+        String propietario = origen.getIdUsuarioAsignado();
+        destino.ocupar(propietario);
         for (Item item : origen.getItems()) {
             destino.agregarItem(item);
         }
         origen.liberar();
+        origen.vaciarContenido();
 
-        registrarAccion(idAdmin, "TRASLADO", "Movió contenido de " + idOrigen + " hacia " + idDestino);
+        persistencia.guardarCasillas(inventarioCasillas);
+        registrarAccion(idAdmin, "TRASLADO", "Movió contenido de " + origen.getIdCasilla() + " hacia " + destino.getIdCasilla());
     }
 
     public void agregarItemComoAdmin(String idCasilla, Item item, String idAdmin) {
-        Casilla casilla = buscarCasillaPorId(idCasilla);
-        if (casilla == null) {
-            throw new IllegalArgumentException("Casilla no encontrada.");
-        }
+        guardia.validarUsuarioExiste(idAdmin);
+        guardia.validarItemParaIngreso(item);
+        Casilla casilla = guardia.obtenerCasillaObligatoria(idCasilla);
+
         casilla.agregarItem(item);
-        registrarAccion(idAdmin, "INGRESO_ADMIN", "Agregó " + item.getNombre() + " (x" + item.getCantidad() + ") en " + idCasilla);
+        persistencia.guardarCasillas(inventarioCasillas);
+        registrarAccion(
+                idAdmin,
+                "INGRESO_ADMIN",
+                "Agregó " + item.getNombre() + " (x" + item.getCantidad() + ") en " + casilla.getIdCasilla()
+        );
     }
 
-    public boolean retirarItemComoAdmin(String idCasilla, String idItem, String idAdmin) {
-        Casilla casilla = buscarCasillaPorId(idCasilla);
-        if (casilla == null) {
-            throw new IllegalArgumentException("Casilla no encontrada.");
-        }
+    public void retirarItemComoAdmin(String idCasilla, String idItem, String idAdmin) {
+        guardia.validarUsuarioExiste(idAdmin);
+        Casilla casilla = guardia.obtenerCasillaObligatoria(idCasilla);
+
         boolean removido = casilla.removerItem(idItem);
-        if (removido) {
-            registrarAccion(idAdmin, "RETIRO_ADMIN", "Retiró item ID " + idItem + " de " + idCasilla);
+        if (!removido) {
+            throw new IllegalArgumentException("El item con ID '" + idItem + "' no existe en la casilla " + casilla.getIdCasilla() + ".");
         }
-        return removido;
+
+        persistencia.guardarCasillas(inventarioCasillas);
+        registrarAccion(idAdmin, "RETIRO_ADMIN", "Retiró item ID " + idItem + " de " + casilla.getIdCasilla());
     }
 
     public Casilla buscarCasillaPorId(String idCasilla) {
-        for (Casilla c : inventarioCasillas) {
-            if (c.getIdCasilla().equalsIgnoreCase(idCasilla)) {
-                return c;
-            }
-        }
-        return null;
+        return guardia.obtenerCasillaObligatoria(idCasilla);
     }
 
     public List<Casilla> obtenerTodasLasCasillas() {
@@ -120,7 +136,7 @@ public class AdminController {
     }
 
     public List<RegistroHistorial> verHistorial() {
-        return new ArrayList<>(auditoria);
+        return Collections.unmodifiableList(new ArrayList<>(auditoria));
     }
 
     private void registrarAccion(String idUsuario, String accion, String detalle) {
