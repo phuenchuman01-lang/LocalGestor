@@ -7,7 +7,7 @@ import java.util.List;
 public class Casilla {
     private final String idCasilla;
     private String idUsuarioAsignado;
-    private final List<Item> items;
+    private List<Item> items;
 
     public Casilla(String idCasilla) {
         if (idCasilla == null || idCasilla.isBlank()) {
@@ -34,7 +34,7 @@ public class Casilla {
     }
 
     public void vaciarContenido() {
-        this.items.clear();
+        asegurarItems().clear();
     }
 
     public String getIdCasilla() {
@@ -46,20 +46,27 @@ public class Casilla {
     }
 
     public List<Item> getItems() {
-        return Collections.unmodifiableList(items);
+        return Collections.unmodifiableList(asegurarItems());
     }
 
     public void agregarItem(Item item) {
         if (item == null) {
             throw new IllegalArgumentException("No se puede agregar un objeto nulo a la casilla " + idCasilla + ".");
         }
-        this.items.add(item);
+        asegurarItems().add(item);
     }
 
     public boolean removerItem(String idItem) {
         if (idItem == null || idItem.isBlank()) {
             throw new IllegalArgumentException("El ID del objeto a retirar no puede estar vacío.");
         }
-        return this.items.removeIf(item -> item.getIdItem().equals(idItem));
+        return asegurarItems().removeIf(item -> item.getIdItem().equals(idItem));
+    }
+
+    private List<Item> asegurarItems() {
+        if (this.items == null) {
+            this.items = new ArrayList<>();
+        }
+        return this.items;
     }
 }
