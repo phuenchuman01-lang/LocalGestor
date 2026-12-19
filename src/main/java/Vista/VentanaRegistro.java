@@ -4,6 +4,7 @@ import Modelo.RolUsuario;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.Arrays;
 
 public class VentanaRegistro {
     private final JFrame frame;
@@ -16,11 +17,19 @@ public class VentanaRegistro {
         this.router = router;
 
         frame = new JFrame("LocalGestor - Registro de Usuario");
-        frame.setSize(420, 300);
+        frame.setSize(460, 340);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setLayout(new GridBagLayout());
+        frame.getContentPane().setBackground(TemaUI.FONDO_PRINCIPAL);
+        frame.setLayout(new BorderLayout(10, 10));
 
-        JPanel panel = new JPanel(new GridLayout(4, 2, 10, 10));
+        JLabel lblTitulo = new JLabel("Crear Cuenta de Estudiante", SwingConstants.CENTER);
+        lblTitulo.setFont(TemaUI.FUENTE_TITULO);
+        lblTitulo.setBorder(BorderFactory.createEmptyBorder(20, 10, 5, 10));
+        frame.add(lblTitulo, BorderLayout.NORTH);
+
+        JPanel panelContenedor = new JPanel(new GridBagLayout());
+        JPanel panel = new JPanel(new GridLayout(4, 2, 12, 14));
+        panel.setBorder(BorderFactory.createEmptyBorder(15, 25, 20, 25));
 
         panel.add(new JLabel("ID Usuario (Username):"));
         txtIdUsuario = new JTextField(15);
@@ -42,7 +51,9 @@ public class VentanaRegistro {
         TemaUI.estilizarBoton(btnRegistrar);
         panel.add(btnRegistrar);
 
-        frame.add(panel);
+        panelContenedor.add(panel);
+        frame.add(panelContenedor, BorderLayout.CENTER);
+        frame.getRootPane().setDefaultButton(btnRegistrar);
 
         btnVolver.addActionListener(e -> {
             frame.dispose();
@@ -58,17 +69,20 @@ public class VentanaRegistro {
     }
 
     private void intentarRegistro() {
+        char[] claveChars = txtClave.getPassword();
         try {
             String id = txtIdUsuario.getText();
             String nombre = txtNombre.getText();
-            String pass = new String(txtClave.getPassword());
+            String pass = new String(claveChars);
 
             router.getAuth().registrarUsuario(id, nombre, pass, RolUsuario.USUARIO);
-            JOptionPane.showMessageDialog(frame, "¡Usuario registrado exitosamente!");
+            DialogoUI.mostrarMensaje(frame, "¡Usuario registrado exitosamente!", "Registro Completado", JOptionPane.INFORMATION_MESSAGE);
             frame.dispose();
             router.irAlLogin();
-        } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(frame, ex.getMessage(), "Error de Registro", JOptionPane.ERROR_MESSAGE);
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            DialogoUI.mostrarMensaje(frame, ex.getMessage(), "Error de Registro", JOptionPane.ERROR_MESSAGE);
+        } finally {
+            Arrays.fill(claveChars, '\0');
         }
     }
 }

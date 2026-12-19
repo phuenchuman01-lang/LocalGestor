@@ -21,6 +21,12 @@ public class RepositorioJson<T> implements Repositorio<T> {
     private final Gson gson;
 
     public RepositorioJson(String rutaArchivo, Class<T[]> tipoArreglo) {
+        if (rutaArchivo == null || rutaArchivo.isBlank()) {
+            throw new IllegalArgumentException("La ruta del archivo JSON no puede ser nula ni vacía.");
+        }
+        if (tipoArreglo == null) {
+            throw new IllegalArgumentException("El tipo de arreglo para deserialización no puede ser nulo.");
+        }
         this.rutaArchivo = Paths.get(rutaArchivo);
         this.tipoArreglo = tipoArreglo;
         this.gson = new GsonBuilder().setPrettyPrinting().create();
@@ -28,6 +34,9 @@ public class RepositorioJson<T> implements Repositorio<T> {
 
     @Override
     public void guardarTodos(List<T> entidades) {
+        if (entidades == null) {
+            throw new IllegalArgumentException("La lista de entidades a guardar no puede ser nula.");
+        }
         try {
             if (rutaArchivo.getParent() != null) {
                 Files.createDirectories(rutaArchivo.getParent());
@@ -36,7 +45,9 @@ public class RepositorioJson<T> implements Repositorio<T> {
                 gson.toJson(entidades, writer);
             }
         } catch (IOException e) {
-            throw new RuntimeException("No se pudo guardar el archivo: " + rutaArchivo, e);
+            throw new IllegalStateException(
+                    "Error de escritura al guardar el archivo JSON en la ruta: " + rutaArchivo.toAbsolutePath(), e
+            );
         }
     }
 
@@ -49,9 +60,13 @@ public class RepositorioJson<T> implements Repositorio<T> {
             T[] arreglo = gson.fromJson(reader, tipoArreglo);
             return arreglo == null ? new ArrayList<>() : new ArrayList<>(Arrays.asList(arreglo));
         } catch (JsonParseException e) {
-            throw new RuntimeException("El archivo JSON está dañado: " + rutaArchivo, e);
+            throw new IllegalStateException(
+                    "El archivo JSON está corrupto o mal formado en la ruta: " + rutaArchivo.toAbsolutePath(), e
+            );
         } catch (IOException e) {
-            throw new RuntimeException("No se pudo leer el archivo: " + rutaArchivo, e);
+            throw new IllegalStateException(
+                    "Error de lectura al cargar el archivo JSON desde la ruta: " + rutaArchivo.toAbsolutePath(), e
+            );
         }
     }
 }
