@@ -8,15 +8,19 @@ public class Item {
     private int cantidad;
 
     public Item(String nombre, int cantidad) {
-        this.idItem = UUID.randomUUID().toString();
-        this.nombre = nombre;
-        setCantidad(cantidad);
+        this(UUID.randomUUID().toString(), nombre, cantidad);
     }
 
     public Item(String idItem, String nombre, int cantidad) {
-        this.idItem = idItem;
-        this.nombre = nombre;
-        this.cantidad = cantidad;
+        if (idItem == null || idItem.isBlank()) {
+            throw new IllegalArgumentException("El ID del item no puede ser nulo ni estar vacío.");
+        }
+        if (nombre == null || nombre.isBlank()) {
+            throw new IllegalArgumentException("El nombre del objeto no puede ser nulo ni estar vacío.");
+        }
+        this.idItem = idItem.trim();
+        this.nombre = nombre.trim();
+        setCantidad(cantidad);
     }
 
     public String getIdItem() {
@@ -28,7 +32,10 @@ public class Item {
     }
 
     public void setNombre(String nombre) {
-        this.nombre = nombre;
+        if (nombre == null || nombre.isBlank()) {
+            throw new IllegalArgumentException("El nombre del objeto no puede ser nulo ni estar vacío.");
+        }
+        this.nombre = nombre.trim();
     }
 
     public int getCantidad() {
@@ -37,5 +44,10 @@ public class Item {
 
     public void setCantidad(int cantidad) {
         this.cantidad = Math.max(0, cantidad);
+    }
+
+    @Override
+    public String toString() {
+        return String.format("%s (Cant: %d) [ID: %s]", nombre, cantidad, idItem.substring(0, Math.min(6, idItem.length())));
     }
 }
